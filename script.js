@@ -1,9 +1,81 @@
 const BOT_USERNAME = 'TokDombot';
+const YM_COUNTER_ID = 0; // Укажите ваш ID счётчика Яндекс Метрики (например, 98765432)
 
 (() => {
   'use strict';
 
   const tgLink = (key) => `https://t.me/${BOT_USERNAME}${key ? `?start=${encodeURIComponent(key)}` : ''}`;
+  const UTM_STORAGE_KEY = 'tokdom_utm_v1';
+  const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'gclid'];
+
+  function captureUtm() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fresh = {};
+      UTM_KEYS.forEach((k) => {
+        const val = params.get(k);
+        if (val) fresh[k] = val.trim().slice(0, 120);
+      });
+      if (Object.keys(fresh).length > 0) {
+        fresh.landing = window.location.pathname;
+        if (document.referrer) {
+          fresh.referrer = document.referrer.slice(0, 200);
+        }
+        sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(fresh));
+        return fresh;
+      }
+      const saved = sessionStorage.getItem(UTM_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Ignore storage errors
+    }
+    return { landing: window.location.pathname };
+  }
+
+  function getUtm() {
+    try {
+      const saved = sessionStorage.getItem(UTM_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Ignore storage errors
+    }
+    return { landing: window.location.pathname };
+  }
+
+  function initAnalytics() {
+    if (!YM_COUNTER_ID || Number(YM_COUNTER_ID) <= 0) return;
+    if (window.ym) return;
+
+    window.ym = function ymStub() {
+      (window.ym.a = window.ym.a || []).push(arguments);
+    };
+    window.ym.l = Number(new Date());
+
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://mc.yandex.ru/metrika/tag.js';
+    document.head.appendChild(s);
+
+    window.ym(Number(YM_COUNTER_ID), 'init', {
+      clickmap: true,
+      trackLinks: true,
+      accurateTrackBounce: true,
+      webvisor: true
+    });
+  }
+
+  function trackGoal(goalName, params = {}) {
+    try {
+      if (YM_COUNTER_ID && Number(YM_COUNTER_ID) > 0 && typeof window.ym === 'function') {
+        window.ym(Number(YM_COUNTER_ID), 'reachGoal', goalName, params);
+      }
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', goalName, params);
+      }
+    } catch {
+      // Ignore analytics errors
+    }
+  }
 
   const PICKER_MAP = {
     novostroyka: [
@@ -45,6 +117,14 @@ const BOT_USERNAME = 'TokDombot';
       link.setAttribute('href', tgLink(key));
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
+
+      link.addEventListener('click', () => {
+        const currentKey = link.getAttribute('data-tg') || 'calc';
+        trackGoal('tg_click', { key: currentKey, page: window.location.pathname });
+        if (currentKey === 'avariynyi') {
+          trackGoal('emergency_click', { page: window.location.pathname });
+        }
+      });
     });
   }
 
@@ -421,7 +501,8 @@ const BOT_USERNAME = 'TokDombot';
               telegram,
               phone,
               comment,
-              website
+              website,
+              utm: getUtm()
             })
           });
 
@@ -434,6 +515,7 @@ const BOT_USERNAME = 'TokDombot';
             return;
           }
 
+          trackGoal('lead_submit', { service: current.serviceKey, page: window.location.pathname });
           if (successId) successId.textContent = data.leadId || 'Заявка принята';
           form.hidden = true;
           if (successBox) {
@@ -529,6 +611,105 @@ const BOT_USERNAME = 'TokDombot';
     observer.observe(hero);
   }
 
+  function initSubpageLeadForms() {
+    const forms = document.querySelectorAll('[data-sub-lead-form]');
+    forms.forEach((form) => {
+      const shell = form.closest('.picker-shell');
+      const errorBox = form.querySelector('[data-sub-error]');
+      const submitBtn = form.querySelector('[data-sub-submit]');
+      const successBox = shell ? shell.querySelector('[data-sub-success]') : null;
+      const leadIdEl = shell ? shell.querySelector('[data-sub-lead-id]') : null;
+
+      const showError = (msg) => {
+        if (!errorBox) return;
+        errorBox.textContent = msg || '';
+        errorBox.hidden = !msg;
+      };
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showError('');
+
+        const tgInput = form.querySelector('input[name="telegram"]');
+        const phoneInput = form.querySelector('input[name="phone"]');
+        const nameInput = form.querySelector('input[name="name"]');
+        const commentInput = form.querySelector('textarea[name="comment"]');
+        const hpInput = form.querySelector('input[name="website"]');
+        const paramChecked = form.querySelector('input[name="sub-param"]:checked');
+        const locChecked = form.querySelector('input[name="sub-location"]:checked');
+
+        const telegram = tgInput ? tgInput.value.trim() : '';
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const name = nameInput ? nameInput.value.trim() : '';
+        const comment = commentInput ? commentInput.value.trim() : '';
+        const website = hpInput ? hpInput.value.trim() : '';
+
+        if (!telegram && !phone) {
+          showError('Укажите Telegram (@username) или номер телефона, чтобы мастер мог вам ответить.');
+          if (tgInput) tgInput.focus();
+          return;
+        }
+
+        if (phone && (phone.match(/\d/g) || []).length < 7) {
+          showError('Проверьте номер телефона — в нём должно быть минимум 7 цифр (или оставьте поле пустым и укажите Telegram).');
+          if (phoneInput) phoneInput.focus();
+          return;
+        }
+
+        const service = form.getAttribute('data-service') || 'calc';
+        const objectLabel = form.getAttribute('data-object-label') || '';
+        const serviceLabel = form.getAttribute('data-service-label') || '';
+        const paramLabel = form.getAttribute('data-param-label') || 'Параметр';
+        const btnSpan = submitBtn ? submitBtn.querySelector('span') : null;
+        const defaultLabel = btnSpan ? btnSpan.textContent : 'Отправить заявку мастеру';
+
+        if (submitBtn) submitBtn.disabled = true;
+        if (btnSpan) btnSpan.textContent = 'Отправляем…';
+
+        try {
+          const response = await fetch('/api/lead', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              service,
+              objectLabel,
+              serviceLabel,
+              answers: [
+                ...(paramChecked ? [{ q: paramLabel, a: paramChecked.value }] : []),
+                ...(locChecked ? [{ q: 'Где находится объект?', a: locChecked.value }] : [])
+              ],
+              name,
+              telegram,
+              phone,
+              comment,
+              website,
+              utm: getUtm()
+            })
+          });
+
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data || !data.ok) {
+            showError((data && data.error) || 'Не удалось отправить заявку. Попробуйте ещё раз или перейдите в @TokDombot.');
+            return;
+          }
+
+          trackGoal('lead_submit', { service, page: window.location.pathname });
+          if (leadIdEl) leadIdEl.textContent = data.leadId || 'Заявка принята';
+          form.hidden = true;
+          if (successBox) {
+            successBox.hidden = false;
+            successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        } catch {
+          showError('Нет связи с сервером. Проверьте подключение или откройте @TokDombot кнопкой рядом.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+          if (btnSpan) btnSpan.textContent = defaultLabel;
+        }
+      });
+    });
+  }
+
   function setFooterYear() {
     const yearEl = document.getElementById('footer-year');
     if (yearEl) {
@@ -537,12 +718,15 @@ const BOT_USERNAME = 'TokDombot';
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    captureUtm();
+    initAnalytics();
     syncTelegramLinks();
     initHeader();
     initMobileMenu();
     initServiceTabs();
     initMobileCardToggles();
     initQuickPicker();
+    initSubpageLeadForms();
     initFaqAccordion();
     initStickyMobileBar();
     setFooterYear();

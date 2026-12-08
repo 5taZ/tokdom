@@ -159,7 +159,13 @@ async function run() {
     name: 'Мария <тест>',
     telegram: '@maria_minsk',
     phone: '+375 29 555-44-33',
-    comment: 'Кухонный фартук 4 метра'
+    comment: 'Кухонный фартук 4 метра',
+    utm: {
+      utm_source: 'yandex',
+      utm_campaign: 'minsk_led',
+      utm_term: 'led подсветка минск',
+      landing: '/novostroyka/'
+    }
   });
   assert(webRes.leadId && webRes.leadId.startsWith('TD-'), 'Web lead should return TD- id');
   const webAdminMsg = api.calls.find((c) => c.method === 'sendMessage' && c.params.chat_id === '999');
@@ -168,6 +174,8 @@ async function run() {
   assert(webAdminMsg.params.text.includes('@maria_minsk'), 'Should include Telegram handle');
   assert(webAdminMsg.params.text.includes('+375 29 555-44-33'), 'Should include optional phone');
   assert(webAdminMsg.params.text.includes('Мария &lt;тест&gt;'), 'Should escape HTML');
+  assert(webAdminMsg.params.text.includes('utm_source=yandex'), 'Should include UTM source');
+  assert(webAdminMsg.params.text.includes('/novostroyka/'), 'Should include landing path');
   assert(webAdminMsg.params.text.includes('конструктор на сайте'), 'Should note source');
 
   console.log('All bot & web-lead flow tests passed (4/4 scenarios).');

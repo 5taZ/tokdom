@@ -8,6 +8,7 @@
     "start": "node server.js",
     "build": "echo \"Static site, no build step\"",
     "build:stickers": "node tools/build-stickers.js",
+    "build:seo": "node tools/build-seo-pages.js",
     "test:bot": "node tools/test-bot.js"
   },
   "engines": {

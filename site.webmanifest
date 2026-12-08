@@ -1,0 +1,17 @@
+{
+  "name": "tokdom — Электромонтаж в Минске и Минской области",
+  "short_name": "tokdom",
+  "description": "Электромонтажные работы под ключ в Минске и Минской области: новостройки, вторичка, дома 380V, сборка щитов и аварийный выезд.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F6F3",
+  "theme_color": "#F6F6F3",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

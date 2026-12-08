@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /telegram/
+Disallow: /bot/
+Disallow: /tools/
+
+User-agent: Yandex
+Allow: /
+Disallow: /api/
+Disallow: /telegram/
+Disallow: /bot/
+Disallow: /tools/
+Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&fbclid&_openstat /
+
+Host: https://tokdom.by
+Sitemap: https://tokdom.by/sitemap.xml

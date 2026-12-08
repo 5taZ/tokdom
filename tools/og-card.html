@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      background: #F6F6F3;
+      color: #121316;
+      font-family: 'Golos Text', sans-serif;
+    }
+    .canvas {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      padding: 56px 64px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+      border: 1px solid #E4E4DF;
+    }
+    .left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-name {
+      font-family: 'Manrope', sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .domain-tag {
+      margin-left: 10px;
+      padding: 6px 12px;
+      border: 1px solid #E4E4DF;
+      border-radius: 4px;
+      background: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      color: #4A4C52;
+    }
+    h1 {
+      font-family: 'Manrope', sans-serif;
+      font-size: 52px;
+      font-weight: 800;
+      line-height: 1.07;
+      letter-spacing: -0.025em;
+      color: #121316;
+      margin: 26px 0 20px;
+    }
+    .lead {
+      font-size: 22px;
+      line-height: 1.45;
+      color: #4A4C52;
+      max-width: 560px;
+    }
+    .bottom {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 22px;
+      background: #D95D1E;
+      color: #FFFFFF;
+      border-radius: 4px;
+      font-family: 'Manrope', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .geo {
+      padding: 14px 18px;
+      border: 1px solid #E4E4DF;
+      background: #FFFFFF;
+      border-radius: 4px;
+      font-size: 18px;
+      font-weight: 500;
+      color: #121316;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E4E4DF;
+      border-radius: 8px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      color: #4A4C52;
+    }
+    .tag {
+      padding: 4px 10px;
+      background: #F6F6F3;
+      border: 1px solid #E4E4DF;
+      border-radius: 4px;
+    }
+    .din {
+      padding: 16px 12px;
+      background: #F6F6F3;
+      border: 1px solid #E4E4DF;
+      border-radius: 4px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .mod {
+      background: #FFFFFF;
+      border: 1px solid #D4D4CD;
+      border-radius: 4px;
+      padding: 12px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+    .mod-accent { border-color: #D95D1E; }
+    .sw { width: 16px; height: 9px; border-radius: 2px; background: #121316; }
+    .v230 { background: rgba(217,93,30,0.14); color: #8A350B; padding: 2px 5px; border-radius: 3px; font-weight: 600; }
+    .rows { border-top: 1px solid #E4E4DF; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid #E4E4DF;
+      font-size: 15px;
+    }
+    .row:last-child { border-bottom: none; padding-bottom: 0; }
+    .mono { font-family: 'JetBrains Mono', monospace; color: #4A4C52; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="left">
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 28 28" fill="none">
+          <rect x="1.5" y="1.5" width="25" height="25" rx="3" stroke="#121316" stroke-width="1.5"/>
+          <path d="M14 5v5.5M14 23v-5" stroke="#121316" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="m14 18-4.6-6.4" stroke="#D95D1E" stroke-width="1.75" stroke-linecap="round"/>
+          <path d="m12.4 8.9 3.2 3.2M15.6 8.9l-3.2 3.2" stroke="#121316" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">tokdom</span>
+        <span class="domain-tag">tokdom.by</span>
+      </div>
+      <div>
+        <h1>Электромонтаж под ключ в Минске и области</h1>
+        <p class="lead">Новостройки, замена проводки, дома 380V, сборка щитов с УЗО и реле напряжения, аварийный выезд.</p>
+      </div>
+      <div class="bottom">
+        <span class="pill">@TokDombot</span>
+        <span class="geo">Без пыли · ГМЛ · ВВГнг-LS (ГОСТ)</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">ЩР-1 · 380V</span>
+        <span>DIN-рейка 12M</span>
+      </div>
+      <div class="din">
+        <div class="mod"><span>QF0</span><span class="sw"></span><span class="mono">40A</span></div>
+        <div class="mod mod-accent"><span>KV1</span><span class="v230">230V</span><span class="mono">Реле</span></div>
+        <div class="mod"><span>QD1</span><span class="sw"></span><span class="mono">30mA</span></div>
+        <div class="mod"><span>QF1</span><span class="sw"></span><span class="mono">10A</span></div>
+        <div class="mod"><span>QF2</span><span class="sw"></span><span class="mono">16A</span></div>
+      </div>
+      <div class="rows">
+        <div class="row"><span>Штробление</span><span class="mono">Без пыли</span></div>
+        <div class="row"><span>Соединения</span><span class="mono">Опрессовка ГМЛ</span></div>
+        <div class="row"><span>Кабель</span><span class="mono">ВВГнг-LS ГОСТ</span></div>
+        <div class="row"><span>Регион</span><span class="mono">Минск и район</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

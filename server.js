@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { createBot } = require('./bot');
 
 const PORT = Number(process.env.PORT) || 10000;
@@ -37,9 +38,11 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml; charset=utf-8'
+  '.xml': 'application/xml; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 
+const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.svg', '.txt', '.xml', '.webmanifest']);
 const CACHE_DAY_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff2']);
 const DENIED_FILES = new Set(['server.js', 'package.json', 'package-lock.json', 'yarn.lock', 'render.yaml']);
 const DENIED_DIRS = new Set(['bot', 'tools', 'node_modules']);
@@ -61,6 +64,17 @@ function sendJson(res, statusCode, payload) {
     'X-Content-Type-Options': 'nosniff'
   });
   res.end(JSON.stringify(payload));
+}
+
+function sendNotFound(req, res) {
+  const notFoundPath = path.join(ROOT, '404.html');
+  fs.stat(notFoundPath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      sendText(res, 404, 'Not found');
+      return;
+    }
+    serveFile(req, res, notFoundPath, '.html', stat, 404);
+  });
 }
 
 function getClientIp(req) {
@@ -92,6 +106,81 @@ function isRateLimited(ip) {
 
 function clampStr(value, maxLen) {
   return String(value || '').trim().slice(0, maxLen);
+}
+
+function sanitizeUtm(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'gclid', 'landing', 'referrer'];
+  const out = {};
+  let hasAny = false;
+  for (const k of keys) {
+    const val = clampStr(raw[k], 160);
+    if (val) {
+      out[k] = val;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
+}
+
+function serveFile(req, res, filePath, ext, stat, statusCode = 200) {
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const cacheControl = statusCode === 404
+    ? 'no-store'
+    : CACHE_DAY_EXTS.has(ext)
+      ? 'public, max-age=86400'
+      : 'no-cache';
+
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  if (statusCode === 200 && req.headers['if-none-match'] === etag) {
+    res.writeHead(304, {
+      ETag: etag,
+      'Cache-Control': cacheControl
+    });
+    res.end();
+    return;
+  }
+
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const useGzip = COMPRESSIBLE_EXTS.has(ext) && stat.size > 512 && /\bgzip\b/i.test(acceptEncoding);
+
+  const headers = {
+    'Content-Type': contentType,
+    'Cache-Control': cacheControl,
+    ETag: etag,
+    Vary: 'Accept-Encoding',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Frame-Options': 'SAMEORIGIN'
+  };
+
+  if (useGzip) {
+    headers['Content-Encoding'] = 'gzip';
+  }
+
+  res.writeHead(statusCode, headers);
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      sendText(res, 500, 'Internal Server Error');
+    } else {
+      res.destroy();
+    }
+  });
+
+  if (useGzip) {
+    const gz = zlib.createGzip({ level: 6 });
+    gz.on('error', () => res.destroy());
+    stream.pipe(gz).pipe(res);
+  } else {
+    stream.pipe(res);
+  }
 }
 
 function handleWebLead(req, res) {
@@ -136,7 +225,6 @@ function handleWebLead(req, res) {
       return;
     }
 
-    // Silent honeypot for bots
     if (clampStr(body.website, 100)) {
       sendJson(res, 200, { ok: true, leadId: 'TD-000000' });
       return;
@@ -149,6 +237,7 @@ function handleWebLead(req, res) {
     const service = clampStr(body.service, 40) || 'calc';
     const objectLabel = clampStr(body.objectLabel, 80);
     const serviceLabel = clampStr(body.serviceLabel, 120);
+    const utm = sanitizeUtm(body.utm);
 
     if (!telegram && !phone) {
       sendJson(res, 400, {
@@ -179,7 +268,7 @@ function handleWebLead(req, res) {
     if (!bot) {
       sendJson(res, 503, {
         ok: false,
-        error: 'Приём заявок с сайта пока не подключён к боту. Нажмите «Перейти в @TokDombot» рядом.'
+        error: 'Приём заявок с сайта пока не подключён к боту. Нажмите «Открыть @TokDombot» рядом.'
       });
       return;
     }
@@ -193,7 +282,8 @@ function handleWebLead(req, res) {
         name,
         telegram,
         phone,
-        comment
+        comment,
+        utm
       });
       sendJson(res, 200, { ok: true, leadId: result.leadId });
     } catch (err) {
@@ -210,37 +300,6 @@ function handleWebLead(req, res) {
       sendJson(res, 400, { ok: false, error: 'Ошибка чтения запроса.' });
     }
   });
-}
-
-function serveFile(res, method, filePath, ext) {
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheControl = ext === '.html'
-    ? 'no-cache'
-    : CACHE_DAY_EXTS.has(ext)
-      ? 'public, max-age=86400'
-      : 'no-cache';
-
-  res.writeHead(200, {
-    'Content-Type': contentType,
-    'Cache-Control': cacheControl,
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin'
-  });
-
-  if (method === 'HEAD') {
-    res.end();
-    return;
-  }
-
-  const stream = fs.createReadStream(filePath);
-  stream.on('error', () => {
-    if (!res.headersSent) {
-      sendText(res, 500, 'Internal Server Error');
-    } else {
-      res.destroy();
-    }
-  });
-  stream.pipe(res);
 }
 
 function handleWebhook(req, res) {
@@ -294,10 +353,11 @@ function handleWebhook(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  let urlObj;
   let pathname;
   try {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    pathname = decodeURIComponent(url.pathname);
+    urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    pathname = decodeURIComponent(urlObj.pathname);
   } catch {
     sendText(res, 400, 'Bad Request');
     return;
@@ -324,56 +384,63 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (pathname === '/') {
-    pathname = '/index.html';
+  // Canonical redirect /index.html -> /
+  if (pathname === '/index.html') {
+    res.writeHead(301, { Location: `/${urlObj.search}` });
+    res.end();
+    return;
   }
 
-  const normalized = path.normalize(pathname).replace(/^[/\\]+/, '');
+  const normalized = path.normalize(pathname === '/' ? 'index.html' : pathname).replace(/^[/\\]+/, '');
   const segments = normalized.split(/[/\\]/).filter(Boolean);
 
   if (
     segments.some((seg) => seg.startsWith('.') || seg === '..') ||
     (segments.length > 0 && DENIED_DIRS.has(segments[0].toLowerCase()))
   ) {
-    sendText(res, 404, 'Not found');
+    sendNotFound(req, res);
     return;
   }
 
   const fullPath = path.resolve(ROOT, normalized);
   if (fullPath !== ROOT && !fullPath.startsWith(ROOT + path.sep)) {
-    sendText(res, 404, 'Not found');
-    return;
-  }
-
-  const baseName = path.basename(fullPath).toLowerCase();
-  const ext = path.extname(baseName);
-
-  const trySpaFallback = () => {
-    if (ext === '') {
-      const indexPath = path.join(ROOT, 'index.html');
-      fs.stat(indexPath, (err, stat) => {
-        if (err || !stat.isFile()) {
-          sendText(res, 404, 'Not found');
-          return;
-        }
-        serveFile(res, req.method, indexPath, '.html');
-      });
-      return;
-    }
-    sendText(res, 404, 'Not found');
-  };
-
-  if (DENIED_FILES.has(baseName) || (ext !== '' && !Object.prototype.hasOwnProperty.call(MIME_TYPES, ext))) {
-    trySpaFallback();
+    sendNotFound(req, res);
     return;
   }
 
   fs.stat(fullPath, (err, stat) => {
-    if (err || !stat.isFile()) {
-      trySpaFallback();
+    if (!err && stat.isDirectory()) {
+      // Canonical trailing slash redirect for SEO directories (e.g. /novostroyka -> /novostroyka/)
+      if (!pathname.endsWith('/')) {
+        res.writeHead(301, { Location: `${pathname}/${urlObj.search}` });
+        res.end();
+        return;
+      }
+      const dirIndex = path.join(fullPath, 'index.html');
+      fs.stat(dirIndex, (iErr, iStat) => {
+        if (iErr || !iStat.isFile()) {
+          sendNotFound(req, res);
+          return;
+        }
+        serveFile(req, res, dirIndex, '.html', iStat, 200);
+      });
       return;
     }
-    serveFile(res, req.method, fullPath, ext);
+
+    if (err || !stat.isFile()) {
+      sendNotFound(req, res);
+      return;
+    }
+
+    const baseName = path.basename(fullPath).toLowerCase();
+    const ext = path.extname(baseName);
+
+    if (DENIED_FILES.has(baseName) || !Object.prototype.hasOwnProperty.call(MIME_TYPES, ext)) {
+      sendNotFound(req, res);
+      return;
+    }
+
+    serveFile(req, res, fullPath, ext, stat, 200);
   });
 });
 

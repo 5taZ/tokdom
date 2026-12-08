@@ -329,6 +329,16 @@ function createFlow({ api, adminChatId }) {
       }
     }
 
+    const utm = lead.utm && typeof lead.utm === 'object' ? lead.utm : null;
+    const utmParts = [];
+    if (utm) {
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach((k) => {
+        if (utm[k]) utmParts.push(`${k}=${String(utm[k]).trim()}`);
+      });
+      if (utm.yclid) utmParts.push('yclid');
+      if (utm.gclid) utmParts.push('gclid');
+    }
+
     const adminLines = [
       `<b>${urgentPrefix}Новая заявка с сайта ${leadId}</b>`,
       `Услуга: <b>${esc(serviceLabel)}</b>`,
@@ -337,6 +347,8 @@ function createFlow({ api, adminChatId }) {
       `Telegram: ${tgDisplay}`,
       `Телефон: ${phoneStr ? `<code>${esc(phoneStr)}</code>` : 'не указан'}`,
       `Комментарий: ${commentStr ? esc(commentStr) : 'нет'}`,
+      ...(utm && utm.landing ? [`Страница: <code>${esc(utm.landing)}</code>`] : []),
+      ...(utmParts.length ? [`Реклама: <code>${esc(utmParts.join(' · '))}</code>`] : []),
       'Источник: <code>конструктор на сайте</code>',
       `Время: ${esc(formatMinskTime())}`
     ];
