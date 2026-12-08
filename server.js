@@ -36,7 +36,7 @@ const MIME_TYPES = {
   '.xml': 'application/xml; charset=utf-8'
 };
 
-const CACHE_DAY_EXTS = new Set(['.css', '.js', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff2']);
+const CACHE_DAY_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff2']);
 const DENIED_FILES = new Set(['server.js', 'package.json', 'package-lock.json', 'yarn.lock', 'render.yaml']);
 const DENIED_DIRS = new Set(['bot', 'tools', 'node_modules']);
 
