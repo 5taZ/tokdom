@@ -169,9 +169,27 @@ function createFlow({ api, adminChatId }) {
     });
   }
 
+  async function sendPhonePrompt(chatId, state) {
+    state.step = 'phone';
+    await sendSticker(api, chatId, 'thinking');
+    await sendMessage(
+      chatId,
+      'Оставьте номер телефона (по желанию), если удобнее созвониться. Нажмите кнопку ниже, напишите номер вручную или нажмите «Пропустить».',
+      {
+        reply_markup: {
+          keyboard: [
+            [{ text: 'Отправить номер телефона', request_contact: true }],
+            [{ text: 'Пропустить' }]
+          ],
+          resize_keyboard: true,
+          one_time_keyboard: true
+        }
+      }
+    );
+  }
+
   async function sendDetailsPrompt(chatId, state) {
     state.step = 'details';
-    await sendSticker(api, chatId, 'thinking');
     await sendMessage(
       chatId,
       'Почти готово. Напишите здесь комментарий или прикрепите план квартиры, проект кухни или фото щитка — по желанию. Когда закончите, нажмите кнопку.',
@@ -196,6 +214,7 @@ function createFlow({ api, adminChatId }) {
       payload: cleaned || service,
       step: service === 'calc' ? 'q0' : 0,
       answers: [],
+      phone: '',
       comments: [],
       files: [],
       startedAt: Date.now()
@@ -206,7 +225,8 @@ function createFlow({ api, adminChatId }) {
 
     await sendMessage(
       chatId,
-      `Здравствуйте! Это <b>tokdom</b> — электромонтаж в Минске и Минской области.\nУслуга: <b>${esc(SERVICES[service])}</b>.\nЗадам 3 коротких вопроса — это меньше минуты.`
+      `Здравствуйте! Это <b>tokdom</b> — электромонтаж в Минске и Минской области.\nУслуга: <b>${esc(SERVICES[service])}</b>.\nЗадам 3 коротких вопроса — это меньше минуты.`,
+      { reply_markup: { remove_keyboard: true } }
     );
 
     if (service === 'calc') {
@@ -243,6 +263,7 @@ function createFlow({ api, adminChatId }) {
       `<b>${urgentPrefix}Новая заявка ${leadId}</b>`,
       `Услуга: <b>${esc(SERVICES[state.service])}</b>`,
       ...answerLines,
+      `Телефон: ${state.phone ? `<code>${esc(state.phone)}</code>` : 'не указан'}`,
       `Комментарий: ${commentText}`,
       `Клиент: ${esc(fullName)}${usernamePart} ${userLink}`.trim(),
       `Источник: <code>start=${esc(state.payload)}</code>`,
@@ -264,6 +285,7 @@ function createFlow({ api, adminChatId }) {
         service: state.service,
         payload: state.payload,
         answers: state.answers,
+        phone: state.phone || null,
         comments: state.comments,
         filesCount: state.files.length,
         userId: fromUser && fromUser.id ? fromUser.id : null
@@ -271,6 +293,72 @@ function createFlow({ api, adminChatId }) {
     }
 
     sessions.delete(chatId);
+  }
+
+  async function sendWebLead(lead = {}) {
+    const rawService = String(lead.service || 'calc').trim().toLowerCase();
+    const service = Object.prototype.hasOwnProperty.call(SERVICES, rawService) ? rawService : 'calc';
+    const leadId = 'TD-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const urgentPrefix = service === 'avariynyi' ? 'СРОЧНО · ' : '';
+
+    const rawTg = String(lead.telegram || '').trim();
+    let tgDisplay = 'не указан';
+    if (rawTg) {
+      const cleanedTg = rawTg.replace(/^https?:\/\/t\.me\//i, '').replace(/^@+/, '').trim();
+      if (/^[a-zA-Z0-9_]{3,32}$/.test(cleanedTg)) {
+        tgDisplay = `@${esc(cleanedTg)} (<a href="https://t.me/${esc(cleanedTg)}">открыть</a>)`;
+      } else {
+        tgDisplay = esc(rawTg);
+      }
+    }
+
+    const phoneStr = String(lead.phone || '').trim();
+    const nameStr = String(lead.name || '').trim();
+    const commentStr = String(lead.comment || '').trim();
+    const objectLabel = String(lead.objectLabel || '').trim();
+    const serviceLabel = String(lead.serviceLabel || SERVICES[service]).trim();
+    const answers = Array.isArray(lead.answers) ? lead.answers : [];
+
+    const detailLines = [];
+    if (objectLabel) {
+      detailLines.push(`• Объект / ситуация: <b>${esc(objectLabel)}</b>`);
+    }
+    for (const item of answers) {
+      if (item && item.q && item.a) {
+        detailLines.push(`• ${esc(item.q)} <b>${esc(item.a)}</b>`);
+      }
+    }
+
+    const adminLines = [
+      `<b>${urgentPrefix}Новая заявка с сайта ${leadId}</b>`,
+      `Услуга: <b>${esc(serviceLabel)}</b>`,
+      ...detailLines,
+      `Имя: ${nameStr ? esc(nameStr) : 'не указано'}`,
+      `Telegram: ${tgDisplay}`,
+      `Телефон: ${phoneStr ? `<code>${esc(phoneStr)}</code>` : 'не указан'}`,
+      `Комментарий: ${commentStr ? esc(commentStr) : 'нет'}`,
+      'Источник: <code>конструктор на сайте</code>',
+      `Время: ${esc(formatMinskTime())}`
+    ];
+
+    if (adminChatId) {
+      await sendMessage(adminChatId, adminLines.join('\n'));
+    } else {
+      console.log(JSON.stringify({
+        source: 'web',
+        leadId,
+        service,
+        objectLabel,
+        serviceLabel,
+        answers,
+        name: nameStr || null,
+        telegram: rawTg || null,
+        phone: phoneStr || null,
+        comment: commentStr || null
+      }));
+    }
+
+    return { leadId };
   }
 
   async function handleMessage(msg) {
@@ -308,6 +396,44 @@ function createFlow({ api, adminChatId }) {
     if (!state) {
       await sendMessage(chatId, 'Нажмите /start, чтобы оформить заявку на электромонтаж.');
       return;
+    }
+
+    if (state.step === 'phone') {
+      if (msg.contact && msg.contact.phone_number) {
+        state.phone = String(msg.contact.phone_number).trim();
+        await sendMessage(chatId, 'Номер телефона сохранён.', {
+          reply_markup: { remove_keyboard: true }
+        });
+        await sendDetailsPrompt(chatId, state);
+        return;
+      }
+
+      if (text) {
+        if (/^пропустить$/i.test(text)) {
+          state.phone = '';
+          await sendMessage(chatId, 'Хорошо, продолжим в Telegram.', {
+            reply_markup: { remove_keyboard: true }
+          });
+          await sendDetailsPrompt(chatId, state);
+          return;
+        }
+
+        const digitCount = (text.match(/\d/g) || []).length;
+        if (digitCount >= 7 && text.length <= 32) {
+          state.phone = text;
+          await sendMessage(chatId, 'Номер телефона сохранён.', {
+            reply_markup: { remove_keyboard: true }
+          });
+          await sendDetailsPrompt(chatId, state);
+          return;
+        }
+
+        await sendMessage(
+          chatId,
+          'Не похоже на номер телефона. Напишите номер цифрами, нажмите «Отправить номер телефона» или «Пропустить».'
+        );
+        return;
+      }
     }
 
     if (state.step === 'details') {
@@ -418,7 +544,7 @@ function createFlow({ api, adminChatId }) {
         state.step = stepIndex + 1;
         await sendQuestion(chatId, state.service, stepIndex + 1);
       } else {
-        await sendDetailsPrompt(chatId, state);
+        await sendPhonePrompt(chatId, state);
       }
       return;
     }
@@ -447,7 +573,7 @@ function createFlow({ api, adminChatId }) {
     }
   }
 
-  return { handleUpdate };
+  return { handleUpdate, sendWebLead };
 }
 
 module.exports = {

@@ -20,6 +20,10 @@ const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET || (
 );
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
+const MAX_LEAD_BYTES = 32 * 1024;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX_REQUESTS = 10;
+const leadRateMap = new Map();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -48,6 +52,164 @@ function sendText(res, statusCode, message) {
     'X-Content-Type-Options': 'nosniff'
   });
   res.end(message);
+}
+
+function sendJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const timestamps = (leadRateMap.get(ip) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (timestamps.length >= RATE_MAX_REQUESTS) {
+    leadRateMap.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  leadRateMap.set(ip, timestamps);
+  if (leadRateMap.size > 500) {
+    for (const [k, list] of leadRateMap.entries()) {
+      if (!list.some((ts) => now - ts < RATE_WINDOW_MS)) {
+        leadRateMap.delete(k);
+      }
+    }
+  }
+  return false;
+}
+
+function clampStr(value, maxLen) {
+  return String(value || '').trim().slice(0, maxLen);
+}
+
+function handleWebLead(req, res) {
+  const ip = getClientIp(req);
+  if (isRateLimited(ip)) {
+    sendJson(res, 429, {
+      ok: false,
+      error: 'Слишком много отправок подряд. Подождите пару минут или напишите напрямую в @TokDombot.'
+    });
+    return;
+  }
+
+  const chunks = [];
+  let totalBytes = 0;
+  let aborted = false;
+
+  req.on('data', (chunk) => {
+    if (aborted) return;
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_LEAD_BYTES) {
+      aborted = true;
+      sendJson(res, 413, { ok: false, error: 'Слишком большой запрос. Сократите комментарий.' });
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+
+  req.on('end', async () => {
+    if (aborted) return;
+
+    let body;
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      sendJson(res, 400, { ok: false, error: 'Некорректный формат данных.' });
+      return;
+    }
+
+    if (!body || typeof body !== 'object') {
+      sendJson(res, 400, { ok: false, error: 'Пустой запрос.' });
+      return;
+    }
+
+    // Silent honeypot for bots
+    if (clampStr(body.website, 100)) {
+      sendJson(res, 200, { ok: true, leadId: 'TD-000000' });
+      return;
+    }
+
+    const telegram = clampStr(body.telegram, 64);
+    const phone = clampStr(body.phone, 32);
+    const name = clampStr(body.name, 80);
+    const comment = clampStr(body.comment, 1000);
+    const service = clampStr(body.service, 40) || 'calc';
+    const objectLabel = clampStr(body.objectLabel, 80);
+    const serviceLabel = clampStr(body.serviceLabel, 120);
+
+    if (!telegram && !phone) {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Укажите Telegram (@username) или номер телефона, чтобы мастер мог вам ответить.'
+      });
+      return;
+    }
+
+    if (phone && (phone.match(/\d/g) || []).length < 7) {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Проверьте номер телефона — в нём должно быть минимум 7 цифр (или оставьте поле пустым и укажите Telegram).'
+      });
+      return;
+    }
+
+    const answers = Array.isArray(body.answers)
+      ? body.answers
+          .slice(0, 6)
+          .map((item) => ({
+            q: clampStr(item && item.q, 80),
+            a: clampStr(item && item.a, 120)
+          }))
+          .filter((item) => item.q && item.a)
+      : [];
+
+    if (!bot) {
+      sendJson(res, 503, {
+        ok: false,
+        error: 'Приём заявок с сайта пока не подключён к боту. Нажмите «Перейти в @TokDombot» рядом.'
+      });
+      return;
+    }
+
+    try {
+      const result = await bot.sendWebLead({
+        service,
+        objectLabel,
+        serviceLabel,
+        answers,
+        name,
+        telegram,
+        phone,
+        comment
+      });
+      sendJson(res, 200, { ok: true, leadId: result.leadId });
+    } catch (err) {
+      console.error('[api:lead]', err && err.message ? err.message : String(err));
+      sendJson(res, 502, {
+        ok: false,
+        error: 'Не удалось доставить заявку в Telegram. Попробуйте ещё раз или перейдите напрямую в @TokDombot.'
+      });
+    }
+  });
+
+  req.on('error', () => {
+    if (!aborted && !res.headersSent) {
+      sendJson(res, 400, { ok: false, error: 'Ошибка чтения запроса.' });
+    }
+  });
 }
 
 function serveFile(res, method, filePath, ext) {
@@ -148,6 +310,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && pathname === '/telegram/webhook') {
     handleWebhook(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/lead') {
+    handleWebLead(req, res);
     return;
   }
 

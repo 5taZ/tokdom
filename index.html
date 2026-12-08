@@ -16,13 +16,13 @@
   <meta name="twitter:title" content="Электромонтаж в Минске и Минской области — tokdom">
   <meta name="twitter:description" content="Инженерный электромонтаж в Минске и Минской области. Заявки и расчёт стоимости в @TokDombot.">
 
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 
   <script type="application/ld+json">
   {
@@ -154,6 +154,7 @@
       <nav class="site-nav" aria-label="Основная навигация">
         <a href="#services">Услуги</a>
         <a href="#standards">Стандарты</a>
+        <a href="#picker">Конструктор</a>
         <a href="#process">Этапы</a>
         <a href="#faq">Вопросы</a>
       </nav>
@@ -755,55 +756,150 @@
           <span class="crosshair crosshair-br" aria-hidden="true"></span>
 
           <div class="picker-head">
-            <h2 id="picker-title">Быстрый подбор задачи</h2>
-            <p>Два клика — и кнопка сформирует точную ссылку в <span class="mono-inline" translate="no">@TokDombot</span> под вашу ситуацию.</p>
+            <h2 id="picker-title">Конструктор заявки</h2>
+            <p>Соберите параметры задачи прямо на сайте — заявка сразу уйдёт мастеру в Telegram-бот <span class="mono-inline" translate="no">@TokDombot</span>. Или перейдите в бота по готовой ссылке, если хотите прикрепить план или фото щитка.</p>
           </div>
 
-          <div class="picker-body">
-            <fieldset class="picker-fieldset">
-              <legend class="picker-legend"><span class="step-badge">01</span> Тип объекта или ситуации</legend>
-              <div class="chip-group" id="picker-step-1" role="radiogroup" aria-label="Тип объекта или ситуации">
-                <label class="chip-radio">
-                  <input type="radio" name="picker-object" value="novostroyka">
-                  <span>Новостройка</span>
-                </label>
-                <label class="chip-radio">
-                  <input type="radio" name="picker-object" value="vtorichka">
-                  <span>Вторичка</span>
-                </label>
-                <label class="chip-radio">
-                  <input type="radio" name="picker-object" value="dom">
-                  <span>Дом / коттедж</span>
-                </label>
-                <label class="chip-radio">
-                  <input type="radio" name="picker-object" value="tochechno">
-                  <span>Точечно</span>
-                </label>
-                <label class="chip-radio">
-                  <input type="radio" name="picker-object" value="avariya">
-                  <span>Авария</span>
-                </label>
-              </div>
-            </fieldset>
+          <form class="picker-form" id="picker-form" novalidate>
+            <div class="picker-body">
+              <fieldset class="picker-fieldset">
+                <legend class="picker-legend"><span class="step-badge">01</span> Тип объекта или ситуации</legend>
+                <div class="chip-group" id="picker-step-1" role="radiogroup" aria-label="Тип объекта или ситуации">
+                  <label class="chip-radio">
+                    <input type="radio" name="picker-object" value="novostroyka" data-label="Новостройка">
+                    <span>Новостройка</span>
+                  </label>
+                  <label class="chip-radio">
+                    <input type="radio" name="picker-object" value="vtorichka" data-label="Вторичка">
+                    <span>Вторичка</span>
+                  </label>
+                  <label class="chip-radio">
+                    <input type="radio" name="picker-object" value="dom" data-label="Дом / коттедж">
+                    <span>Дом / коттедж</span>
+                  </label>
+                  <label class="chip-radio">
+                    <input type="radio" name="picker-object" value="tochechno" data-label="Точечно">
+                    <span>Точечно</span>
+                  </label>
+                  <label class="chip-radio">
+                    <input type="radio" name="picker-object" value="avariya" data-label="Авария">
+                    <span>Авария</span>
+                  </label>
+                </div>
+              </fieldset>
 
-            <fieldset class="picker-fieldset is-waiting" id="picker-step-2-fieldset">
-              <legend class="picker-legend"><span class="step-badge">02</span> Нужная услуга</legend>
-              <div class="chip-group" id="picker-step-2" role="radiogroup" aria-label="Нужная услуга">
-                <span class="picker-placeholder">Сначала выберите тип объекта на шаге 01</span>
-              </div>
-            </fieldset>
-          </div>
+              <fieldset class="picker-fieldset is-waiting" id="picker-step-2-fieldset">
+                <legend class="picker-legend"><span class="step-badge">02</span> Нужная услуга</legend>
+                <div class="chip-group" id="picker-step-2" role="radiogroup" aria-label="Нужная услуга">
+                  <span class="picker-placeholder">Сначала выберите тип объекта на шаге 01</span>
+                </div>
+              </fieldset>
 
-          <div class="picker-result" aria-live="polite">
-            <div class="picker-summary">
-              <span class="mono-tag" id="picker-route-code" translate="no">?start=calc</span>
-              <p class="picker-summary-text" id="picker-summary-text">Общий расчёт и консультация по объекту</p>
-              <p class="picker-hint">Бот задаст 3 коротких вопроса, а мастер ответит в этом же чате со сметой и ближайшими датами</p>
+              <fieldset class="picker-fieldset" id="picker-step-3-fieldset">
+                <legend class="picker-legend"><span class="step-badge">03</span> Параметры и район</legend>
+                <div class="picker-params-grid">
+                  <div class="picker-param-block" id="picker-dynamic-param">
+                    <p class="picker-sub-label" id="picker-param-label">Площадь объекта</p>
+                    <div class="chip-group" id="picker-param-chips" role="radiogroup" aria-labelledby="picker-param-label">
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-param" value="до 50 м²" checked>
+                        <span>до 50 м²</span>
+                      </label>
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-param" value="50–80 м²">
+                        <span>50–80 м²</span>
+                      </label>
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-param" value="80–120 м²">
+                        <span>80–120 м²</span>
+                      </label>
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-param" value="больше 120 м²">
+                        <span>больше 120 м²</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="picker-param-block">
+                    <p class="picker-sub-label" id="picker-location-label">Расположение</p>
+                    <div class="chip-group" role="radiogroup" aria-labelledby="picker-location-label">
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-location" value="Минск" checked>
+                        <span>Минск</span>
+                      </label>
+                      <label class="chip-radio">
+                        <input type="radio" name="picker-location" value="Минский район / область">
+                        <span>Минский район / область</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="picker-fieldset">
+                <legend class="picker-legend"><span class="step-badge">04</span> Контакты и детали задачи</legend>
+                <p class="picker-fields-note">Укажите Telegram или номер телефона (телефон необязателен — оставьте, если удобнее созвониться).</p>
+
+                <div class="picker-inputs-grid">
+                  <div class="field">
+                    <label class="field-label" for="lead-telegram">Telegram</label>
+                    <input class="field-input" id="lead-telegram" name="telegram" type="text" autocomplete="username" spellcheck="false" placeholder="@username…">
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="lead-phone">Телефон <span class="field-optional">(необязательно)</span></label>
+                    <input class="field-input" id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" spellcheck="false" placeholder="Если удобнее созвониться…">
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="lead-name">Имя <span class="field-optional">(необязательно)</span></label>
+                    <input class="field-input" id="lead-name" name="name" type="text" autocomplete="given-name" placeholder="Как к вам обращаться…">
+                  </div>
+
+                  <div class="field field-full">
+                    <label class="field-label" for="lead-comment">Комментарий <span class="field-optional">(необязательно)</span></label>
+                    <textarea class="field-input field-textarea" id="lead-comment" name="comment" rows="2" placeholder="ЖК или район, сколько примерно точек, сроки или особенности…"></textarea>
+                  </div>
+
+                  <div class="hp-field" aria-hidden="true">
+                    <label for="lead-website">Website</label>
+                    <input id="lead-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                  </div>
+                </div>
+              </fieldset>
             </div>
-            <a class="btn btn-primary" id="picker-cta" data-tg="calc" href="https://t.me/TokDombot?start=calc" target="_blank" rel="noopener noreferrer">
-              <svg class="ico" width="24" height="24" fill="none" aria-hidden="true"><use href="#i-telegram"/></svg>
-              <span>Оформить заявку в @TokDombot</span>
-            </a>
+
+            <div class="picker-error" id="picker-error" role="alert" hidden></div>
+
+            <div class="picker-result" aria-live="polite">
+              <div class="picker-summary">
+                <span class="mono-tag" id="picker-route-code" translate="no">?start=calc</span>
+                <p class="picker-summary-text" id="picker-summary-text">Общий расчёт и консультация по объекту</p>
+                <p class="picker-hint" id="picker-summary-meta">Минск · Заявка сразу приходит мастеру в Telegram</p>
+              </div>
+              <div class="picker-actions">
+                <button class="btn btn-primary" id="picker-submit" type="submit">
+                  <svg class="ico" width="24" height="24" fill="none" aria-hidden="true"><use href="#i-telegram"/></svg>
+                  <span>Отправить заявку мастеру</span>
+                </button>
+                <a class="btn btn-outline" id="picker-cta" data-tg="calc" href="https://t.me/TokDombot?start=calc" target="_blank" rel="noopener noreferrer">
+                  <span>Открыть @TokDombot</span>
+                </a>
+              </div>
+            </div>
+          </form>
+
+          <div class="picker-success" id="picker-success" hidden aria-live="polite">
+            <span class="mono-tag" id="picker-success-id" translate="no">TD-000000</span>
+            <h3>Заявка отправлена мастеру в Telegram</h3>
+            <p>Мы получили параметры вашей задачи и контакты. Мастер изучит заявку и ответит со сметой и ближайшими датами. Если нужно прикрепить планировку, проект кухни или фото щитка — отправьте их в <span class="mono-inline" translate="no">@TokDombot</span>.</p>
+            <div class="picker-actions">
+              <a class="btn btn-primary" id="picker-success-tg" data-tg="calc" href="https://t.me/TokDombot?start=calc" target="_blank" rel="noopener noreferrer">
+                <svg class="ico" width="24" height="24" fill="none" aria-hidden="true"><use href="#i-telegram"/></svg>
+                <span>Прикрепить фото в @TokDombot</span>
+              </a>
+              <button class="btn btn-outline" id="picker-reset" type="button">Оформить ещё одну заявку</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1058,6 +1154,6 @@
     </a>
   </div>
 
-  <script src="script.js?v=2" defer></script>
+  <script src="script.js?v=3" defer></script>
 </body>
 </html>

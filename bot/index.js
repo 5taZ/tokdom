@@ -69,7 +69,11 @@ function createBot({ token, adminChatId, api: customApi } = {}) {
     }
   }
 
-  return { handleUpdate, setup };
+  return {
+    handleUpdate,
+    sendWebLead: flow.sendWebLead,
+    setup
+  };
 }
 
 module.exports = { createBot };

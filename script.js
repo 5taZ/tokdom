@@ -189,25 +189,125 @@ const BOT_USERNAME = 'TokDombot';
     });
   }
 
+  const PARAM_CONFIG = {
+    complex: {
+      label: 'Площадь объекта',
+      options: ['до 50 м²', '50–80 м²', '80–120 м²', 'больше 120 м²']
+    },
+    shchit: {
+      label: 'Что нужно сделать со щитом',
+      options: ['Собрать новый', 'Перебрать существующий', 'Добавить реле / УЗО', 'Нужна консультация']
+    },
+    point: {
+      label: 'Ориентировочный объём',
+      options: ['1–3 точки', '4–10 точек', 'больше 10', 'Нужен замер']
+    },
+    avariynyi: {
+      label: 'Срочность выезда',
+      options: ['Нужно сегодня', 'В ближайшие дни']
+    }
+  };
+
+  function getParamConfigForService(serviceKey) {
+    if (serviceKey === 'shchit') return PARAM_CONFIG.shchit;
+    if (serviceKey === 'avariynyi') return PARAM_CONFIG.avariynyi;
+    if (['rozetki', 'led', 'tehnika', 'svet', 'shtroblenie'].includes(serviceKey)) {
+      return PARAM_CONFIG.point;
+    }
+    return PARAM_CONFIG.complex;
+  }
+
   function initQuickPicker() {
+    const form = document.getElementById('picker-form');
     const step1Inputs = document.querySelectorAll('input[name="picker-object"]');
     const step2Fieldset = document.getElementById('picker-step-2-fieldset');
     const step2Container = document.getElementById('picker-step-2');
+    const paramLabel = document.getElementById('picker-param-label');
+    const paramChips = document.getElementById('picker-param-chips');
+    const locationInputs = document.querySelectorAll('input[name="picker-location"]');
     const routeCode = document.getElementById('picker-route-code');
     const summaryText = document.getElementById('picker-summary-text');
+    const summaryMeta = document.getElementById('picker-summary-meta');
     const ctaLink = document.getElementById('picker-cta');
+    const submitBtn = document.getElementById('picker-submit');
+    const errorBox = document.getElementById('picker-error');
+    const successBox = document.getElementById('picker-success');
+    const successId = document.getElementById('picker-success-id');
+    const successTg = document.getElementById('picker-success-tg');
+    const resetBtn = document.getElementById('picker-reset');
 
     if (!step1Inputs.length || !step2Container || !ctaLink) return;
 
-    const updateResult = (key, label) => {
-      if (routeCode) routeCode.textContent = `?start=${key}`;
-      if (summaryText) summaryText.textContent = label;
-      ctaLink.setAttribute('data-tg', key);
-      ctaLink.setAttribute('href', tgLink(key));
+    const current = {
+      objectLabel: '',
+      serviceKey: 'calc',
+      serviceLabel: 'Общий расчёт и консультация по объекту',
+      paramLabel: PARAM_CONFIG.complex.label,
+      paramValue: PARAM_CONFIG.complex.options[0],
+      location: 'Минск'
     };
 
-    const renderStep2 = (objectType) => {
+    const showError = (message) => {
+      if (!errorBox) return;
+      if (!message) {
+        errorBox.hidden = true;
+        errorBox.textContent = '';
+        return;
+      }
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    };
+
+    const updateSummary = () => {
+      if (routeCode) routeCode.textContent = `?start=${current.serviceKey}`;
+      if (summaryText) summaryText.textContent = current.serviceLabel;
+      if (summaryMeta) {
+        const parts = [current.paramValue, current.location].filter(Boolean);
+        summaryMeta.textContent = `${parts.join(' · ')} · Заявка сразу приходит мастеру в Telegram`;
+      }
+      ctaLink.setAttribute('data-tg', current.serviceKey);
+      ctaLink.setAttribute('href', tgLink(current.serviceKey));
+      if (successTg) {
+        successTg.setAttribute('data-tg', current.serviceKey);
+        successTg.setAttribute('href', tgLink(current.serviceKey));
+      }
+    };
+
+    const renderParamStep = (serviceKey) => {
+      if (!paramChips || !paramLabel) return;
+      const cfg = getParamConfigForService(serviceKey);
+      current.paramLabel = cfg.label;
+      current.paramValue = cfg.options[0];
+      paramLabel.textContent = cfg.label;
+      paramChips.innerHTML = '';
+
+      cfg.options.forEach((opt, idx) => {
+        const label = document.createElement('label');
+        label.className = 'chip-radio';
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'picker-param';
+        input.value = opt;
+        if (idx === 0) input.checked = true;
+
+        const span = document.createElement('span');
+        span.textContent = opt;
+
+        input.addEventListener('change', () => {
+          current.paramValue = opt;
+          updateSummary();
+        });
+
+        label.appendChild(input);
+        label.appendChild(span);
+        paramChips.appendChild(label);
+      });
+    };
+
+    const renderStep2 = (objectType, objectLabelText) => {
       const options = PICKER_MAP[objectType] || [];
+      current.objectLabel = objectLabelText || '';
       step2Container.innerHTML = '';
       if (step2Fieldset) step2Fieldset.classList.remove('is-waiting');
 
@@ -225,7 +325,10 @@ const BOT_USERNAME = 'TokDombot';
         span.textContent = item.label;
 
         input.addEventListener('change', () => {
-          updateResult(item.key, item.label);
+          current.serviceKey = item.key;
+          current.serviceLabel = item.label;
+          renderParamStep(item.key);
+          updateSummary();
         });
 
         label.appendChild(input);
@@ -234,15 +337,136 @@ const BOT_USERNAME = 'TokDombot';
       });
 
       if (options.length > 0) {
-        updateResult(options[0].key, options[0].label);
+        current.serviceKey = options[0].key;
+        current.serviceLabel = options[0].label;
+        renderParamStep(options[0].key);
+        updateSummary();
       }
     };
 
     step1Inputs.forEach((input) => {
       input.addEventListener('change', () => {
-        if (input.checked) renderStep2(input.value);
+        if (input.checked) {
+          renderStep2(input.value, input.getAttribute('data-label') || '');
+        }
       });
     });
+
+    locationInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (input.checked) {
+          current.location = input.value;
+          updateSummary();
+        }
+      });
+    });
+
+    const initialParamInputs = document.querySelectorAll('input[name="picker-param"]');
+    initialParamInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (input.checked) {
+          current.paramValue = input.value;
+          updateSummary();
+        }
+      });
+    });
+
+    if (form && submitBtn) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showError('');
+
+        const tgInput = document.getElementById('lead-telegram');
+        const phoneInput = document.getElementById('lead-phone');
+        const nameInput = document.getElementById('lead-name');
+        const commentInput = document.getElementById('lead-comment');
+        const hpInput = document.getElementById('lead-website');
+
+        const telegram = tgInput ? tgInput.value.trim() : '';
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const name = nameInput ? nameInput.value.trim() : '';
+        const comment = commentInput ? commentInput.value.trim() : '';
+        const website = hpInput ? hpInput.value.trim() : '';
+
+        if (!telegram && !phone) {
+          showError('Укажите Telegram (@username) или номер телефона, чтобы мастер мог вам ответить.');
+          if (tgInput) tgInput.focus();
+          return;
+        }
+
+        if (phone && (phone.match(/\d/g) || []).length < 7) {
+          showError('Проверьте номер телефона — в нём должно быть минимум 7 цифр (или оставьте поле пустым и укажите Telegram).');
+          if (phoneInput) phoneInput.focus();
+          return;
+        }
+
+        const btnSpan = submitBtn.querySelector('span');
+        const defaultLabel = btnSpan ? btnSpan.textContent : 'Отправить заявку мастеру';
+        submitBtn.disabled = true;
+        if (btnSpan) btnSpan.textContent = 'Отправляем…';
+
+        try {
+          const response = await fetch('/api/lead', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              service: current.serviceKey,
+              objectLabel: current.objectLabel,
+              serviceLabel: current.serviceLabel,
+              answers: [
+                { q: current.paramLabel, a: current.paramValue },
+                { q: 'Где находится объект?', a: current.location }
+              ],
+              name,
+              telegram,
+              phone,
+              comment,
+              website
+            })
+          });
+
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data || !data.ok) {
+            const errMsg = (data && data.error)
+              ? data.error
+              : 'Не удалось отправить заявку. Попробуйте ещё раз или перейдите в @TokDombot.';
+            showError(errMsg);
+            return;
+          }
+
+          if (successId) successId.textContent = data.leadId || 'Заявка принята';
+          form.hidden = true;
+          if (successBox) {
+            successBox.hidden = false;
+            successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        } catch {
+          showError('Нет связи с сервером. Проверьте подключение или откройте @TokDombot кнопкой рядом.');
+        } finally {
+          submitBtn.disabled = false;
+          if (btnSpan) btnSpan.textContent = defaultLabel;
+        }
+      });
+    }
+
+    if (resetBtn && form && successBox) {
+      resetBtn.addEventListener('click', () => {
+        form.reset();
+        current.objectLabel = '';
+        current.serviceKey = 'calc';
+        current.serviceLabel = 'Общий расчёт и консультация по объекту';
+        current.location = 'Минск';
+        if (step2Fieldset) step2Fieldset.classList.add('is-waiting');
+        step2Container.innerHTML = '<span class="picker-placeholder">Сначала выберите тип объекта на шаге 01</span>';
+        renderParamStep('calc');
+        updateSummary();
+        showError('');
+        successBox.hidden = true;
+        form.hidden = false;
+      });
+    }
+
+    updateSummary();
   }
 
   function initFaqAccordion() {

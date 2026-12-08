@@ -70,12 +70,15 @@ async function run() {
   const api = createFakeApi();
   const bot = createBot({ token: 'fake', adminChatId: '999', api });
 
-  // Scenario 1: /start novostroyka -> 3 answers -> comment -> photo -> submit
+  // Scenario 1: /start novostroyka -> 3 answers -> contact phone -> comment -> photo -> submit
   const user1 = 1001;
   await bot.handleUpdate(makeMessageUpdate(user1, '/start novostroyka'));
   await bot.handleUpdate(makeCallbackUpdate(user1, 'a:0:0'));
   await bot.handleUpdate(makeCallbackUpdate(user1, 'a:1:1'));
   await bot.handleUpdate(makeCallbackUpdate(user1, 'a:2:0'));
+  await bot.handleUpdate(makeMessageUpdate(user1, '', {
+    contact: { phone_number: '+375291112233' }
+  }));
   await bot.handleUpdate(makeMessageUpdate(user1, 'Есть дизайн-проект кухни'));
   await bot.handleUpdate(makeMessageUpdate(user1, '', {
     message_id: 777,
@@ -109,16 +112,18 @@ async function run() {
   assert(adminText1.includes('Новостройка, без отделки'), 'Admin summary should contain Q1 answer');
   assert(adminText1.includes('50–80 м²'), 'Admin summary should contain Q2 answer');
   assert(adminText1.includes('Минск'), 'Admin summary should contain Q3 answer');
+  assert(adminText1.includes('+375291112233'), 'Admin summary should contain optional phone');
   assert(adminText1.includes('Есть дизайн-проект кухни'), 'Admin summary should contain comment');
   assert(adminCopies1.length === 1 && adminCopies1[0].params.message_id === 777, 'Admin should receive copyMessage for photo');
 
-  // Scenario 2: /start avariynyi -> alert sticker & СРОЧНО
+  // Scenario 2: /start avariynyi -> skip phone -> alert sticker & СРОЧНО
   api.calls.length = 0;
   const user2 = 2002;
   await bot.handleUpdate(makeMessageUpdate(user2, '/start avariynyi'));
   await bot.handleUpdate(makeCallbackUpdate(user2, 'a:0:2'));
   await bot.handleUpdate(makeCallbackUpdate(user2, 'a:1:0'));
   await bot.handleUpdate(makeCallbackUpdate(user2, 'a:2:0'));
+  await bot.handleUpdate(makeMessageUpdate(user2, 'Пропустить'));
   await bot.handleUpdate(makeCallbackUpdate(user2, 'submit'));
 
   const userStickers2 = api.calls.filter(
@@ -131,6 +136,7 @@ async function run() {
     'User should receive alert sticker'
   );
   assert(adminMessages2.length === 1 && adminMessages2[0].params.text.includes('СРОЧНО'), 'Admin summary should contain "СРОЧНО"');
+  assert(adminMessages2[0].params.text.includes('Телефон: не указан'), 'Skipped phone should show "не указан"');
 
   // Scenario 3: /id command (private and group)
   api.calls.length = 0;
@@ -140,7 +146,31 @@ async function run() {
   assert(idReplies[0].params.text.includes('3003'), '/id reply should contain private chat id');
   assert(idReplies[1].params.text.includes('-100999888'), '/id reply should contain group chat id');
 
-  console.log('All bot flow tests passed (3/3 scenarios).');
+  // Scenario 4: Web constructor lead (sendWebLead)
+  api.calls.length = 0;
+  const webRes = await bot.sendWebLead({
+    service: 'led',
+    objectLabel: 'Точечно',
+    serviceLabel: 'Контурная LED-подсветка',
+    answers: [
+      { q: 'Ориентировочный объём', a: '4–10 точек' },
+      { q: 'Где находится объект?', a: 'Минск' }
+    ],
+    name: 'Мария <тест>',
+    telegram: '@maria_minsk',
+    phone: '+375 29 555-44-33',
+    comment: 'Кухонный фартук 4 метра'
+  });
+  assert(webRes.leadId && webRes.leadId.startsWith('TD-'), 'Web lead should return TD- id');
+  const webAdminMsg = api.calls.find((c) => c.method === 'sendMessage' && c.params.chat_id === '999');
+  assert(webAdminMsg, 'Web lead should send admin message');
+  assert(webAdminMsg.params.text.includes('Новая заявка с сайта'), 'Should label web lead');
+  assert(webAdminMsg.params.text.includes('@maria_minsk'), 'Should include Telegram handle');
+  assert(webAdminMsg.params.text.includes('+375 29 555-44-33'), 'Should include optional phone');
+  assert(webAdminMsg.params.text.includes('Мария &lt;тест&gt;'), 'Should escape HTML');
+  assert(webAdminMsg.params.text.includes('конструктор на сайте'), 'Should note source');
+
+  console.log('All bot & web-lead flow tests passed (4/4 scenarios).');
 }
 
 run().catch((err) => {
