@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tokdom — превью анимированных стикеров (.tgs)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #F6F6F3;
+      color: #121316;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 24px; color: #4A4C52; }
+    .themes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .theme-panel {
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #E4E4DF;
+    }
+    .theme-light { background: #FFFFFF; }
+    .theme-dark { background: #17212B; color: #F6F6F3; border-color: #2A3846; }
+    .theme-title { font-weight: 700; margin-bottom: 16px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 6px;
+      background: rgba(128, 128, 128, 0.06);
+    }
+    .anim-box {
+      width: 180px;
+      height: 180px;
+    }
+    .label {
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <h1>tokdom — стикеры для @TokDombot</h1>
+  <p>Проверка рендера всех 4 Lottie/TGS стикеров на светлой и тёмной темах Telegram.</p>
+
+  <div class="themes">
+    <section class="theme-panel theme-light">
+      <div class="theme-title">Светлая тема</div>
+      <div class="grid" id="grid-light"></div>
+    </section>
+    <section class="theme-panel theme-dark">
+      <div class="theme-title">Тёмная тема (#17212B)</div>
+      <div class="grid" id="grid-dark"></div>
+    </section>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <script>
+    const names = ['hello', 'thinking', 'done', 'alert'];
+    ['grid-light', 'grid-dark'].forEach((gridId) => {
+      const grid = document.getElementById(gridId);
+      names.forEach((name) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const box = document.createElement('div');
+        box.className = 'anim-box';
+        box.id = `${gridId}-${name}`;
+        const label = document.createElement('div');
+        label.className = 'label';
+        label.textContent = `${name}.tgs`;
+        card.appendChild(box);
+        card.appendChild(label);
+        grid.appendChild(card);
+
+        lottie.loadAnimation({
+          container: box,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          path: `./${name}.json`
+        });
+      });
+    });
+  </script>
+</body>
+</html>

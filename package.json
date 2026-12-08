@@ -2,11 +2,13 @@
   "name": "tokdom",
   "version": "1.0.0",
   "private": true,
-  "description": "tokdom — лендинг электромонтажных работ (Минск и Минская область)",
+  "description": "tokdom — лендинг электромонтажных работ и Telegram-бот (Минск и Минская область)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "build": "echo \"Static site, no build step\""
+    "build": "echo \"Static site, no build step\"",
+    "build:stickers": "node tools/build-stickers.js",
+    "test:bot": "node tools/test-bot.js"
   },
   "engines": {
     "node": ">=18"

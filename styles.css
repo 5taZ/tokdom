@@ -90,6 +90,42 @@ svg {
   max-width: 100%;
 }
 
+.ico {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  --ico-accent: var(--accent);
+  overflow: visible;
+}
+
+.ico-lg {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.15;
+}
+
+.ico-sm {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
+}
+
+.ico-xs {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.btn .ico,
+.emergency-band .ico {
+  --ico-accent: currentColor;
+}
+
 a {
   color: inherit;
   text-underline-offset: 0.2em;
@@ -703,8 +739,8 @@ h2 {
   border-right: none;
 }
 
-.fact-item .icon {
-  color: var(--accent);
+.fact-item .ico {
+  color: var(--ink);
   flex-shrink: 0;
 }
 
@@ -861,19 +897,7 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
-}
-
-.service-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
   color: var(--ink);
-  flex-shrink: 0;
 }
 
 .service-title {
@@ -1505,7 +1529,7 @@ h2 {
   color: var(--ink);
 }
 
-.footer-bot-link .icon {
+.footer-bot-link .ico {
   color: var(--accent);
 }
 
