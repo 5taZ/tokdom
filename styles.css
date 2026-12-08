@@ -497,9 +497,10 @@ h2 {
   left: 0;
   right: 0;
   bottom: 0;
+  height: calc(100dvh - var(--header-h));
   z-index: 99;
   background: var(--bg);
-  padding: 24px;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
